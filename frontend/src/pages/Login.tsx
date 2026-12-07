@@ -13,7 +13,7 @@ export function Login() {
   // Une fois l'utilisateur défini, PublicOnlyRoute redirige vers son tableau de bord
   return (
     <AuthCard
-      title="Welcome back"
+      title="Welcome back to TaskFlow!"
       subtitle="Sign in to your workspace. Securely manage your tasks in one place."
       submitLabel="Sign in"
       onSubmit={async () =>
