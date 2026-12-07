@@ -12,11 +12,43 @@ export function Login() {
 
   // Une fois l'utilisateur défini, PublicOnlyRoute redirige vers son tableau de bord
   return (
-    <AuthCard title="Welcome back" subtitle="Sign in to your workspace." submitLabel="Sign in"
-      onSubmit={async () => setUser(await authApi.login(email.trim(), password))}
-      footer={<>No account? <Link to="/register" className="font-medium text-indigo-600 hover:underline">Create one</Link></>}>
-      <Field label="Email" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <Field label="Password" id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+    <AuthCard
+      title="Welcome back"
+      subtitle="Sign in to your workspace. Securely manage your tasks in one place."
+      submitLabel="Sign in"
+      onSubmit={async () =>
+        setUser(await authApi.login(email.trim(), password))
+      }
+      footer={
+        <>
+          No account?{" "}
+          <Link
+            to="/register"
+            className="font-medium text-indigo-600 hover:underline"
+          >
+            Create one
+          </Link>
+        </>
+      }
+    >
+      <Field
+        label="Email"
+        id="email"
+        type="email"
+        autoComplete="email"
+        required
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      <Field
+        label="Password"
+        id="password"
+        type="password"
+        autoComplete="current-password"
+        required
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+      />
     </AuthCard>
   );
 }
