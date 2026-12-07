@@ -1,168 +1,223 @@
 # TaskFlow
 
-Application web de gestion des tâches, réalisée pour le module **Cloud Computing et Virtualisation**.
-
-| Membre | Responsabilité |
-|---|---|
-| Ikram | Application web |
-| Rajae | Docker, Docker Compose, virtualisation |
-| Asmae | Déploiement Cloud |
-
-## Mise à jour vers la version 4 (Docker)
-Copier le `.env` existant dans le nouveau dossier `taskflow`, puis `docker compose up -d --build`. Le volume de la base est conservé (aucune migration nouvelle).
+TaskFlow est une application web de gestion des tâches. Chaque utilisateur peut créer un compte, se connecter et gérer ses propres tâches depuis un espace personnel.
 
 ## Fonctionnalités
-- Tableau de bord : ajout rapide, tâches prioritaires, semaine à venir
-- Pages Calendar et Analytics, export CSV
-- Comptes : inscription, connexion, déconnexion, profil, changement de mot de passe
-- Chaque utilisateur ne voit que ses tâches et ses statistiques
-- Tableau de bord : totaux par statut, progression, graphique de répartition, tâches récentes
-- Ajout, consultation, modification, suppression (avec confirmation) et changement rapide de statut
-- Recherche par titre et description, filtres par statut et priorité, tri par date de création ou date limite
-- Notifications, états de chargement et d'erreur, interface adaptée au téléphone
 
-L'interface est en anglais.
+- Inscription, connexion et déconnexion.
+- Gestion du profil et changement du mot de passe.
+- Tableau de bord avec statistiques personnelles.
+- Création, consultation, modification et suppression des tâches.
+- Recherche, filtrage et tri des tâches.
+- Consultation des tâches sous forme de calendrier.
+- Visualisation des statistiques et analyses.
+- Interface adaptée à différents écrans.
+- Chaque utilisateur accède uniquement à ses propres tâches et données.
 
-## Technologies
-- **Frontend :** React 18, TypeScript, Vite 6, Tailwind CSS 3, Axios, React Router 7 (la version 6 faisait l'objet d'alertes `npm audit`), Lucide React
-- **Backend :** Python 3.12, FastAPI, SQLAlchemy 2, Pydantic 2, Uvicorn, Alembic, PyJWT, Argon2
-- **Base de données :** PostgreSQL 16
-- **Infrastructure :** Docker, Docker Compose, Nginx
+## Technologies utilisées
+
+| Composant        | Technologies                               |
+| ---------------- | ------------------------------------------ |
+| Frontend         | React 18, TypeScript, Vite, Tailwind CSS   |
+| Backend          | Python 3.12, FastAPI, SQLAlchemy, Pydantic |
+| Base de données  | PostgreSQL 16                              |
+| Authentification | JWT, cookies HttpOnly, Argon2              |
+| Conteneurisation | Docker, Docker Compose                     |
+| Serveur web      | Nginx                                      |
 
 ## Architecture
-```text
-Navigateur ──► Nginx (frontend, port 80) ──/api──► FastAPI (port 8000) ──► PostgreSQL (volume)
-```
-En développement, le serveur Vite (port 5173) remplace Nginx et redirige `/api` vers FastAPI.
+
+L'application repose sur trois principaux composants :
 
 ```text
-taskflow/
-├── backend/app/
-│   ├── api/        routes HTTP
-│   ├── core/       configuration
-│   ├── db/         connexion et sessions
-│   ├── models/     tables SQLAlchemy
-│   ├── schemas/    validation Pydantic
-│   ├── services/   logique métier et requêtes
-│   └── main.py     point d'entrée
-├── backend/migrations/   migrations Alembic
-├── backend/tests/
-├── frontend/src/   components, pages, layouts, hooks, services, types, utils
-├── docker-compose.yml
-└── .env.example
+Navigateur web
+     |
+     v
+Frontend React / Nginx
+     |
+     v
+Backend FastAPI
+     |
+     v
+Base de données PostgreSQL
 ```
 
-La table `users` contient `id`, `full_name`, `email` (unique), `password_hash`, `token_version`, `created_at`. La table `tasks` contient : `id`, `owner_id` (clé étrangère), `title` (150 caractères max), `description`, `status`, `priority`, `due_date`, `created_at`, `updated_at`.
+Les différents services communiquent à travers le réseau Docker. PostgreSQL utilise un volume Docker pour conserver les données.
 
-## Sécurité
-Mots de passe hachés avec Argon2. Jeton JWT dans un cookie `HttpOnly`, `SameSite=Lax` (`Secure` avec `COOKIE_SECURE=true` en HTTPS). Le propriétaire est toujours déduit du jeton. Les écritures provenant d'une autre origine sont refusées.
-Limites : pas de limitation des tentatives de connexion, pas de vérification d'e-mail ni de mot de passe oublié, pas de HTTPS configuré.
+## Structure du projet
+
+```text
+TaskFlow-cloud-project/
+├── backend/              # API FastAPI
+├── frontend/             # Application React
+├── .env.example          # Exemple de configuration
+├── .gitignore
+├── docker-compose.yml    # Configuration Docker
+└── README.md
+```
 
 ## Prérequis
-Python 3.12, Node.js 20 ou plus, PostgreSQL (lancement local) ; Docker Desktop (lancement conteneurisé).
 
-## Configuration
-À la racine `taskflow` :
-```powershell
-copy .env.example .env
-notepad .env
-```
-Renseigner `POSTGRES_PASSWORD`, `JWT_SECRET`, `ADMIN_EMAIL` (adresse au format réel, par ex. `ikram@example.com`) et `ADMIN_PASSWORD` (8 caractères minimum).
-Générer un secret :
-```powershell
-py -3.12 -c "import secrets; print(secrets.token_hex(32))"
-```
+- Git
+- Docker Desktop ou Docker Engine
+- Docker Compose v2
 
-## Mise à jour d'une base existante (lancement local)
-Sauvegarder d'abord (adapter utilisateur et base) :
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U taskflowcloud -h localhost -p 5432 -d taskflowcloud -f sauvegarde.sql
-```
-Puis dans `taskflow\backend` :
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m alembic upgrade head
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
-```
-Les anciennes tâches sont attribuées au compte `ADMIN_EMAIL`. Sur une base vide, la même commande crée les tables (aucun compte admin n'est alors créé : utiliser « Create account »).
-Retour arrière : `alembic downgrade 0001` conserve les tâches mais **supprime les comptes et la répartition par propriétaire**.
+## Installation et lancement
 
-Frontend, dans un second terminal, dossier `taskflow\frontend` : `npm.cmd ci` puis `npm.cmd run dev` (http://localhost:5173).
-Tests, dossier `taskflow\backend` : `.\.venv\Scripts\python.exe -m pytest`
-Données de démonstration (compte vide) : `.\.venv\Scripts\python.exe seed_demo.py votre@email.com`
+### 1. Cloner le dépôt
 
-## Docker
-Docker Desktop démarré, `.env` rempli, à la racine `taskflow` :
-```powershell
-docker compose up --build -d
-docker compose ps
-docker compose logs backend
-```
-Application : http://localhost, Swagger : http://localhost:8000/docs. La base Docker est **distincte** de celle installée sur Windows.
-
-### Copier les anciennes tâches de Windows vers Docker
-À faire sur un volume Docker neuf, **avant** le premier `up`, et à partir d'une base Windows pas encore migrée (version 2). Faire la copie Docker **avant** la mise à jour locale.
-```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" -U taskflowcloud -h localhost -p 5432 -d taskflowcloud --data-only --column-inserts -t public.tasks -t public.tasks_id_seq -E UTF8 -f taskflow_data.sql
-docker compose build
-docker compose up -d db
-docker compose run --rm backend alembic upgrade 0001
-docker compose cp taskflow_data.sql db:/tmp/data.sql
-docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /tmp/data.sql'
-docker compose up -d
-```
-Les commandes `docker compose exec ... sh -c` sont à lancer dans PowerShell. Un avertissement sur `transaction_timeout` (dump de PostgreSQL 17 vers 16) est sans conséquence ; vérifier la présence des lignes `INSERT`.
-Si la base Windows est déjà migrée (version 3), ne pas utiliser cette procédure.
-
-`docker compose down` conserve les données. **`docker compose down -v` les supprime.**
-
-### Transmettre les images à Asmae
-```powershell
-docker compose build
-docker pull postgres:16-alpine
-docker save -o taskflow-images.tar taskflow-backend:4.0 taskflow-frontend:4.0 postgres:16-alpine
-```
-Envoyer `taskflow-images.tar`, `docker-compose.yml` et `.env.example` (jamais `.env`). Sur sa machine :
 ```bash
-docker load -i taskflow-images.tar
-cp .env.example .env    # remplir les secrets
-docker compose up -d --no-build
-```
-Les images contiennent l'application, pas les données. Une image construite sur un PC Intel/AMD vise l'architecture `amd64`.
-
-## API
-| Méthode | Endpoint | Rôle | Réponses |
-|---|---|---|---|
-| GET | `/health` | État de l'API et de la base | 200, 503 |
-| POST | `/api/auth/register` | Inscription | 201, 409, 422 |
-| POST | `/api/auth/login` | Connexion | 200, 401 |
-| POST | `/api/auth/logout` | Déconnexion (toutes les sessions) | 204, 401 |
-| GET, PATCH | `/api/auth/me` | Profil | 200, 400, 401, 409 |
-| PUT | `/api/auth/password` | Mot de passe | 204, 400, 401 |
-| GET | `/api/tasks` | Liste | 200, 422 |
-| POST | `/api/tasks` | Création | 201, 422 |
-| GET | `/api/tasks/stats` | Statistiques | 200 |
-| GET | `/api/tasks/{id}` | Détails | 200, 404 |
-| PATCH | `/api/tasks/{id}` | Modification partielle, dont le statut | 200, 404, 422 |
-| DELETE | `/api/tasks/{id}` | Suppression | 204, 404 |
-
-Paramètres de la liste : `search`, `status` (`pending`, `in_progress`, `completed`), `priority` (`low`, `medium`, `high`), `sort_by` (`created_at`, `due_date`), `order` (`asc`, `desc`), `limit` (1 à 100).
-
-```json
-{ "title": "Rédiger le rapport", "description": "Partie architecture",
-  "status": "pending", "priority": "high", "due_date": "2026-12-15" }
+git clone https://github.com/im-asmae/TaskFlow-cloud-project.git
+cd TaskFlow-cloud-project
 ```
 
-Toutes les routes `/api/tasks` exigent une connexion (401). La tâche d'un autre compte répond 404.
+### 2. Configurer les variables d'environnement
 
-## Dépannage
-| Problème | Solution |
-|---|---|
-| `need an owner: set ADMIN_EMAIL` | Renseigner `ADMIN_EMAIL` et `ADMIN_PASSWORD`, relancer la migration |
-| `JWT_SECRET must be set` | Ajouter un secret d'au moins 32 caractères dans `.env` |
-| `column tasks.owner_id does not exist` | Exécuter `alembic upgrade head` |
-| Connexion qui ne reste pas ouverte en HTTP | `COOKIE_SECURE=false` |
-| `password authentication failed` | Vérifier les identifiants PostgreSQL dans `.env` |
-| `Origin not allowed` | Ajouter l'adresse du site à `CORS_ORIGINS` |
-| Port 80 ou 8000 occupé | Modifier `FRONTEND_PORT` ou `BACKEND_PORT` |
+Créer le fichier `.env` à partir du modèle fourni.
+
+Sous Windows PowerShell :
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Sous Linux/macOS :
+
+```bash
+cp .env.example .env
+```
+
+Modifier ensuite le fichier `.env` et renseigner les paramètres nécessaires, notamment les identifiants de la base de données et la clé secrète JWT.
+
+**Important :** Ne jamais publier le fichier `.env` sur GitHub.
+
+### 3. Construire et démarrer l'application
+
+Depuis la racine du projet :
+
+```bash
+docker compose up -d --build
+```
+
+Vérifier l'état des conteneurs :
+
+```bash
+docker compose ps
+```
+
+Consulter les logs :
+
+```bash
+docker compose logs -f
+```
+
+### 4. Accéder à l'application
+
+- Application web : http://localhost
+- Documentation de l'API : http://localhost:8000/docs
+
+## Déploiement sur AWS EC2
+
+L'application peut être déployée sur une instance EC2 Ubuntu disposant de Docker et Docker Compose.
+
+Après avoir connecté l'instance en SSH :
+
+```bash
+git clone https://github.com/im-asmae/TaskFlow-cloud-project.git
+cd TaskFlow-cloud-project
+```
+
+Créer et configurer le fichier `.env`, puis lancer les services :
+
+```bash
+sudo docker compose up -d --build
+```
+
+Vérifier le démarrage :
+
+```bash
+sudo docker compose ps
+```
+
+L'application est accessible depuis un navigateur à l'adresse :
+
+```text
+http://13.63.234.234
+```
+
+### Configuration du groupe de sécurité
+
+Pour permettre l'accès à l'application, les règles suivantes ont été configurées dans le groupe de sécurité AWS :
+
+- **Port 80 (HTTP)** : autoriser le trafic depuis toutes les adresses IP (`0.0.0.0/0`).
+- **Port 22 (SSH)** : autoriser les connexions depuis toutes les adresses IP (`0.0.0.0/0`) afin de faciliter l'accès à l'instance EC2.
+- **Ports 5432 (PostgreSQL) et 8000 (API)** : ne pas autoriser l'accès public direct.
+
+**Remarque de sécurité :** l'ouverture du port SSH à toutes les adresses IP facilite la connexion, notamment lorsque l'adresse IP publique du client change. Cependant, cette configuration présente un risque de sécurité. Il est recommandé de limiter ultérieurement l'accès SSH à une adresse IP spécifique ou d'utiliser une solution d'accès sécurisée.
+
+Le déploiement utilise HTTP. HTTPS nécessite une configuration supplémentaire avec un certificat TLS.
+
+## Mise à jour de l'application
+
+Après avoir envoyé les modifications sur GitHub, récupérer la dernière version sur l'instance EC2 :
+
+```bash
+git pull --ff-only origin main
+```
+
+Reconstruire et redémarrer les services :
+
+```bash
+sudo docker compose up -d --build
+```
+
+Vérifier leur état :
+
+```bash
+sudo docker compose ps
+```
+
+## Persistance des données
+
+La base PostgreSQL utilise un volume Docker nommé afin de conserver les données même après l'arrêt ou la suppression des conteneurs.
+
+Commandes importantes :
+
+| Commande                 | Description                                                             |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `docker compose stop`    | Arrête les services.                                                    |
+| `docker compose down`    | Supprime les conteneurs et le réseau, mais conserve les volumes nommés. |
+| `docker compose down -v` | Supprime également les volumes et peut entraîner la perte des données.  |
+
+**Attention :** Éviter `docker compose down -v` si les données doivent être conservées.
+
+## Tests et vérifications
+
+Les vérifications suivantes permettent de tester le fonctionnement de l'application :
+
+1. Vérifier que les conteneurs sont démarrés.
+2. Accéder à l'application depuis le navigateur.
+3. Créer un compte utilisateur et se connecter.
+4. Créer une tâche et vérifier son affichage.
+5. Actualiser la page et vérifier que la tâche est toujours présente.
+6. Se connecter avec un deuxième compte et vérifier que ses tâches sont indépendantes de celles du premier utilisateur.
+7. Modifier ou supprimer une tâche et vérifier que les changements sont pris en compte.
+
+Ces vérifications permettent notamment de contrôler la persistance des données et l'isolation des espaces utilisateurs.
+
+En cas de problème, consulter les logs :
+
+```bash
+docker compose logs --tail=100
+```
+
+## Équipe du projet
+
+Projet réalisé dans le cadre du cours **Virtualisation et Cloud Computing**.
+
+- BOUFOUL Rajae
+- IMELLAL Asmae
+- NAFID Ikram
+
+**Établissement :** ENIAD  
+**Année universitaire :** 2026–2027
